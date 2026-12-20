@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier Textile</title>
+<meta name="claude:search" content="Éditeur de vêtements : crée un T-shirt, polo, débardeur ou pantalon, colorie chaque pièce, ajoute logos, texte, traits, bandes, formes et dessin libre, face et dos, puis enregistre tes projets. Ressemble à un configurateur de maillots.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f3ef;--card:#fff;--ink:#1d1d1b;--mut:#6b6b66;--line:#d9d7cf;--acc:#e4572e;--stage:#e9e7df}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141413;--card:#1f1f1d;--ink:#f2f1ec;--mut:#9a9890;--line:#34332f;--acc:#ff7a52;--stage:#232321}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#141413;--card:#1f1f1d;--ink:#f2f1ec;--mut:#9a9890;--line:#34332f;--acc:#ff7a52;--stage:#232321}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:8px 12px 4px;display:flex;flex-direction:column;gap:6px}
+.top{display:flex;align-items:center;gap:6px}
+h1{font-size:17px;margin:0;flex:1}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;cursor:pointer}
+button.on,button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto}
+.chips button{white-space:nowrap}
+#stage{flex:1;min-height:0;margin:4px 12px;background:var(--stage);border-radius:14px;display:flex;justify-content:center;align-items:center;padding:6px}
+#stage.pen{outline:3px solid var(--acc)}
+#cv{height:100%;max-width:100%;touch-action:none;display:block}
+nav{display:flex;gap:4px;padding:0 12px}
+nav button{flex:1;border-radius:10px 10px 0 0;border-bottom:none;font-size:14px}
+#panel{height:34vh;overflow-y:auto;background:var(--card);border-top:1px solid var(--line);padding:12px}
+.row{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.row label{display:flex;gap:6px;align-items:center;flex:1;min-width:130px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.zr{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
+.zr.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none}
+input[type=range]{flex:1;min-width:0}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.swb{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid var(--line)}
+.hint{color:var(--mut);font-size:13px;margin:6px 0}
+.pj{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pj div{flex:1;min-width:0}.pj small{display:block;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:calc(36vh + 14px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:5;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;z-index:9}
+#modal.show{display:flex}
+#modal img{max-width:100%;max-height:75vh;background:#fff;border-radius:10px}
+#modal p{color:#fff;margin:0;text-align:center}
+</style>
+</head>
+<body>
+<header>
+ <div class="top"><h1>Atelier Textile</h1><button data-act="undo">↶ Annuler</button><button data-act="side" id="sideb">Face</button><button data-act="png">PNG</button></div>
+ <div class="chips" id="chips"></div>
+</header>
+<div id="stage">
+<svg id="cv" viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg">
+ <defs><clipPath id="clip"><g id="clipg"></g></clipPath></defs>
+ <g id="gar"></g><g id="art" clip-path="url(#clip)"></g><g id="ui"></g>
+</svg>
+</div>
+<nav>
+ <button data-tab="color">Couleurs</button><button data-tab="add">Ajouter</button><button data-tab="obj">Objet</button><button data-tab="proj">Projets</button>
+</nav>
+<div id="panel"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="toast"></div>
+<div id="modal"><p>Appuie longuement sur l’image pour l’enregistrer</p><img id="mimg" alt="Export"><button data-act="close">Fermer</button></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const TS="M75 62 L100 40 Q150 70 200 40 L225 62 L225 360 L75 360Z";
+const SL="M100 40 L60 55 L20 110 L55 130 L75 105 L75 62Z",SR="M200 40 L240 55 L280 110 L245 130 L225 105 L225 62Z";
+const W="#ffffff";
+const G={
+ tshirt:{n:"T-shirt",z:[["body","Corps",TS,W],["sl","Manche gauche",SL,W],["sr","Manche droite",SR,W],["col","Col","M100 40 Q150 70 200 40 L192 33 Q150 60 108 33Z",W]]},
+ polo:{n:"Polo",z:[["body","Corps",TS,W],["sl","Manche gauche",SL,W],["sr","Manche droite",SR,W],["pl","Patte","M144 76 H156 V150 H144Z",W],["cl","Col gauche","M100 37 L150 76 L128 92 L92 52Z",W],["cr","Col droit","M200 37 L150 76 L172 92 L208 52Z",W]]},
+ tank:{n:"Débardeur",z:[["body","Corps","M95 30 L95 72 Q75 100 75 135 L75 360 L225 360 L225 135 Q225 100 205 72 L205 30 L182 30 Q150 95 118 30Z",W],["hem","Ourlet","M75 340 H225 V360 H75Z",W]]},
+ pants:{n:"Pantalon",z:[["body","Jambes","M90 45 H210 L222 350 H156 L150 125 L144 350 H78Z",W],["wb","Ceinture","M90 20 H210 V45 H90Z",W],["cl","Revers gauche","M79 332 H144.5 L144 350 H78Z",W],["cr","Revers droit","M155.5 332 H221 L222 350 H156Z",W]]}
+};
+const PAL=["#ffffff","#111111","#e4572e","#f2b134","#2e9e5b","#2e7bff","#7a3ff2","#e85d9e","#8b5a2b","#9aa0a6"];
+let S={g:"tshirt",c:{},side:"front",el:{front:[],back:[]},sel:null,id:null,name:"",tab:"color",zone:"body",pen:false,dc:"#111111",pw:4};
+let U=[],armed=null,tmr;
+const cur=()=>S.el[S.side].find(e=>e.id===S.sel);
+const colorOf=z=>S.c[z[0]]||z[3];
+const snap=()=>JSON.stringify({g:S.g,c:S.c,el:S.el});
+function pushU(){U.push(snap());if(U.length>40)U.shift()}
+function undo(){const x=U.pop();if(!x)return toast("Rien à annuler");Object.assign(S,JSON.parse(x));S.sel=null;full()}
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),1800)}
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+
+function draw(e){
+ const sh=e.f?`fill="${e.c}"`:`fill="none" stroke="${e.c}" stroke-width="${e.sw}"`;
+ let b="";
+ if(e.t==="img")b=`<image href="${e.src}" x="${-e.w/2}" y="${-e.h/2}" width="${e.w}" height="${e.h}" preserveAspectRatio="none"/>`;
+ else if(e.t==="text")b=`<text text-anchor="middle" dominant-baseline="central" font-size="30" font-weight="800" font-family="Impact,'Arial Black',system-ui,sans-serif" fill="${e.c}">${esc(e.txt)}</text>`;
+ else if(e.t==="line")b=`<line x1="-70" x2="70" stroke="transparent" stroke-width="18"/><line x1="-70" x2="70" stroke="${e.c}" stroke-width="${e.sw}" stroke-linecap="round"/>`;
+ else if(e.t==="band")b=`<rect x="-200" y="-9" width="400" height="18" fill="transparent"/><rect x="-200" y="${-e.sw/2}" width="400" height="${e.sw}" fill="${e.c}"/>`;
+ else if(e.t==="rect")b=`<rect x="-40" y="-40" width="80" height="80" ${sh}/>`;
+ else if(e.t==="ell")b=`<ellipse rx="40" ry="40" ${sh}/>`;
+ else if(e.t==="path")b=`<path d="${e.d}" fill="none" stroke="transparent" stroke-width="18" stroke-linecap="round"/><path d="${e.d}" fill="none" stroke="${e.c}" stroke-width="${e.sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ return `<g data-id="${e.id}" transform="translate(${e.x} ${e.y}) rotate(${e.r}) scale(${e.s})" opacity="${e.o}">${b}</g>`;
+}
+function stage(){
+ const g=G[S.g];
+ $("#gar").innerHTML=g.z.map(z=>`<path d="${z[2]}" fill="${colorOf(z)}" stroke="rgba(0,0,0,.35)" stroke-width="1" stroke-linejoin="round"/>`).join("");
+ $("#clipg").innerHTML=g.z.map(z=>`<path d="${z[2]}"/>`).join("");
+ $("#art").innerHTML=S.el[S.side].map(draw).join("");
+ selUI();
+ $("#stage").classList.toggle("pen",S.pen);
+ clearTimeout(tmr);tmr=setTimeout(()=>lsSet("at_draft",{g:S.g,c:S.c,el:S.el,id:S.id,name:S.name}),400);
+}
+function selUI(){
+ const u=$("#ui");u.innerHTML="";const e=cur();if(!e||S.pen)return;
+ const n=$(`#art [data-id="${e.id}"]`);if(!n)return;
+ const bb=n.firstElementChild.getBBox();
+ u.innerHTML=`<rect x="${bb.x-3}" y="${bb.y-3}" width="${bb.width+6}" height="${bb.height+6}" transform="translate(${e.x} ${e.y}) rotate(${e.r}) scale(${e.s})" fill="none" stroke="#2e7bff" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`;
+}
+function head(){
+ $("#chips").innerHTML=Object.keys(G).map(k=>`<button data-g="${k}" class="${S.g===k?"on":""}">${G[k].n}</button>`).join("");
+ $("#sideb").textContent=S.side==="front"?"Face":"Dos";
+}
+function panel(){
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
+ const p=$("#panel"),e=cur(),g=G[S.g];let h="";
+ if(S.tab==="color"){
+  h=g.z.map(z=>`<div class="zr ${S.zone===z[0]?"on":""}" data-zone="${z[0]}"><span>${z[1]}</span><input type="color" data-zc="${z[0]}" value="${colorOf(z)}"></div>`).join("")+
+  `<div class="sw">${PAL.map(c=>`<button class="swb" data-pal="${c}" style="background:${c}"></button>`).join("")}</div>
+  <div class="row"><button data-act="all">Appliquer la couleur à tout le vêtement</button></div>
+  <p class="hint">Touche une pièce, puis une couleur (ou le sélecteur).</p>`;
+ }else if(S.tab==="add"){
+  h=`<div class="grid"><button data-add="logo">🖼 Logo</button><button data-add="text">Aa Texte</button><button data-add="line">╱ Trait</button><button data-add="band">▬ Bande</button><button data-add="ell">● Cercle</button><button data-add="rect">■ Carré</button><button data-add="pen" class="${S.pen?"on":""}">✎ Crayon</button></div>
+  <div class="row"><label>Couleur <input type="color" id="dc" value="${S.dc}"></label><label>Épaisseur <input type="range" id="pw" min="1" max="30" value="${S.pw}"></label></div>
+  <p class="hint">Crayon : dessine au doigt sur le vêtement, retouche Crayon pour arrêter. Les éléments sont découpés aux bords du vêtement.</p>`;
+ }else if(S.tab==="obj"){
+  if(!e)h=`<p class="hint">Touche un élément sur le vêtement pour le modifier.</p>`;
+  else{
+   const thick=["line","band","rect","ell","path"].includes(e.t);
+   h=(e.t==="text"?`<div class="row"><input type="text" id="tx" maxlength="40" value="${esc(e.txt)}"></div>`:"")+
+   `<div class="row">${e.t==="img"?"":`<label>Couleur <input type="color" data-p="c" value="${e.c}"></label>`}${["rect","ell"].includes(e.t)?`<button data-act="fill">${e.f?"Plein":"Contour"}</button>`:""}</div>
+   <div class="row"><label>Taille <input type="range" data-p="s" min="0.1" max="4" step="0.05" value="${e.s}"></label><label>Rotation <input type="range" data-p="r" min="-180" max="180" value="${e.r}"></label></div>
+   <div class="row"><label>Opacité <input type="range" data-p="o" min="0.1" max="1" step="0.05" value="${e.o}"></label>${thick?`<label>Épaisseur <input type="range" data-p="sw" min="1" max="40" value="${e.sw}"></label>`:""}</div>
+   <div class="row"><button data-act="dup">Dupliquer</button><button data-act="front">Devant</button><button data-act="back">Derrière</button><button data-act="center">Centrer</button><button data-act="del" class="danger">Supprimer</button></div>`;
+  }
+ }else{
+  const L=lsGet("at_projects",[]);
+  h=`<div class="row"><input type="text" id="pn" placeholder="Nom du projet" value="${esc(S.name)}"><button class="pri" data-act="save">Enregistrer</button></div>
+  <div class="row"><button data-act="new">Nouveau projet</button></div>`+
+  (L.length?L.sort((a,b)=>b.t-a.t).map(p=>`<div class="pj"><svg viewBox="0 0 300 380" width="38">${G[p.g].z.map(z=>`<path d="${z[2]}" fill="${p.c[z[0]]||z[3]}" stroke="rgba(0,0,0,.4)"/>`).join("")}</svg><div><b>${esc(p.name)}</b><small>${G[p.g].n} · ${new Date(p.t).toLocaleDateString("fr-FR")}</small></div><button data-open="${p.id}">Ouvrir</button><button data-dupp="${p.id}">Copier</button><button data-delp="${p.id}" class="${armed===p.id?"danger":""}">${armed===p.id?"Sûr ?":"✕"}</button></div>`).join(""):`<p class="hint">Aucun projet enregistré pour l’instant.</p>`);
+ }
+ p.innerHTML=h;
+}
+function full(){head();stage();panel()}
+
+function addEl(o){
+ pushU();
+ const e=Object.assign({id:uid(),x:150,y:190,s:1,r:0,o:1,c:S.dc,sw:S.pw,f:true},o);
+ S.el[S.side].push(e);S.sel=e.id;S.pen=false;S.tab="obj";stage();panel();
+}
+function add(k){
+ if(k==="logo")return $("#file").click();
+ if(k==="pen"){S.pen=!S.pen;S.sel=null;stage();panel();if(S.pen)toast("Dessine sur le vêtement");return}
+ if(k==="text")return addEl({t:"text",txt:"TEXTE",y:120});
+ if(k==="line")return addEl({t:"line",sw:Math.max(S.pw,3)});
+ if(k==="band")return addEl({t:"band",sw:Math.max(S.pw,10)});
+ if(k==="ell")return addEl({t:"ell",y:150});
+ if(k==="rect")return addEl({t:"rect",y:150});
+}
+function act(a){
+ const e=cur(),arr=S.el[S.side];
+ if(a==="undo")return undo();
+ if(a==="side"){S.side=S.side==="front"?"back":"front";S.sel=null;S.pen=false;return full()}
+ if(a==="png")return exportPng();
+ if(a==="close")return $("#modal").classList.remove("show");
+ if(a==="all"){pushU();const z=G[S.g].z.find(z=>z[0]===S.zone)||G[S.g].z[0],c=colorOf(z);G[S.g].z.forEach(z=>S.c[z[0]]=c);stage();return panel()}
+ if(a==="save")return saveProj();
+ if(a==="new"){pushU();S.id=null;S.name="";S.el={front:[],back:[]};S.c={};S.sel=null;S.side="front";toast("Nouveau projet");return full()}
+ if(!e)return;
+ pushU();
+ if(a==="fill"){e.f=!e.f;stage();panel()}
+ if(a==="dup"){const n=Object.assign({},e,{id:uid(),x:e.x+15,y:e.y+15});arr.push(n);S.sel=n.id;stage()}
+ if(a==="front"){arr.push(arr.splice(arr.indexOf(e),1)[0]);stage()}
+ if(a==="back"){arr.unshift(arr.splice(arr.indexOf(e),1)[0]);stage()}
+ if(a==="center"){e.x=150;stage()}
+ if(a==="del"){S.el[S.side]=arr.filter(x=>x!==e);S.sel=null;full()}
+}
+function saveProj(){
+ const L=lsGet("at_projects",[]);S.name=($("#pn")&&$("#pn").value.trim())||S.name||"Sans titre";
+ if(!S.id)S.id=uid();
+ const p={id:S.id,name:S.name,g:S.g,c:S.c,el:S.el,t:Date.now()},i=L.findIndex(x=>x.id===S.id);
+ if(i>=0)L[i]=p;else L.push(p);
+ if(lsSet("at_projects",L)){toast("Projet enregistré");panel()}else toast("Stockage plein : supprime un projet ou des logos")
+}
+function exportPng(){
+ S.sel=null;stage();
+ const c=$("#cv").cloneNode(true);c.querySelector("#ui").innerHTML="";
+ c.setAttribute("width",900);c.setAttribute("height",1140);
+ const s=new XMLSerializer().serializeToString(c),im=new Image();
+ im.onload=()=>{const cv=document.createElement("canvas");cv.width=900;cv.height=1140;const x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,900,1140);x.drawImage(im,0,0,900,1140);$("#mimg").src=cv.toDataURL("image/png");$("#modal").classList.add("show")};
+ im.onerror=()=>toast("Export impossible");
+ im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(s);
+}
+
+document.addEventListener("click",ev=>{
+ const t=ev.target,b=t.closest("[data-tab],[data-g],[data-act],[data-add],[data-pal],[data-zone],[data-open],[data-dupp],[data-delp]");
+ if(!b)return;const d=b.dataset;
+ if(d.tab){S.tab=d.tab;return panel()}
+ if(d.g){pushU();S.g=d.g;S.sel=null;return full()}
+ if(d.act)return act(d.act);
+ if(d.add)return add(d.add);
+ if(d.pal){pushU();S.c[S.zone]=d.pal;stage();return panel()}
+ if(d.zone){S.zone=d.zone;document.querySelectorAll(".zr").forEach(r=>r.classList.toggle("on",r.dataset.zone===d.zone));if(t.matches("input"))pushU();return}
+ const L=lsGet("at_projects",[]),p=L.find(x=>x.id===(d.open||d.dupp||d.delp));
+ if(!p)return;
+ if(d.open){pushU();Object.assign(S,{g:p.g,c:p.c,el:p.el,id:p.id,name:p.name,side:"front",sel:null,pen:false,tab:"color"});toast("Projet ouvert");full()}
+ if(d.dupp){L.push(Object.assign({},p,{id:uid(),name:p.name+" (copie)",t:Date.now()}));lsSet("at_projects",L);panel()}
+ if(d.delp){if(armed===p.id){lsSet("at_projects",L.filter(x=>x.id!==p.id));if(S.id===p.id)S.id=null;armed=null}else armed=p.id;panel()}
+});
+$("#panel").addEventListener("pointerdown",ev=>{if(ev.target.matches("input[type=range],input[type=color]"))pushU()});
+$("#panel").addEventListener("input",ev=>{
+ const t=ev.target,e=cur();
+ if(t.dataset.zc){S.c[t.dataset.zc]=t.value;S.zone=t.dataset.zc;stage()}
+ else if(t.id==="dc")S.dc=t.value;
+ else if(t.id==="pw")S.pw=+t.value;
+ else if(t.id==="pn")S.name=t.value;
+ else if(t.id==="tx"&&e){e.txt=t.value;stage()}
+ else if(t.dataset.p&&e){e[t.dataset.p]=t.type==="range"?+t.value:t.value;stage()}
+});
+$("#file").addEventListener("change",ev=>{
+ const f=ev.target.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{const im=new Image();
+  im.onload=()=>{const W0=im.width||300,H0=im.height||300,k=Math.min(1,500/Math.max(W0,H0)),cv=document.createElement("canvas");
+   cv.width=Math.round(W0*k);cv.height=Math.round(H0*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+   addEl({t:"img",src:cv.toDataURL("image/png"),w:100,h:100*cv.height/cv.width,y:125})};
+  im.onerror=()=>toast("Image illisible");im.src=r.result};
+ r.readAsDataURL(f);ev.target.value="";
+});
+
+const svg=$("#cv");let drag=null,pts=null;
+function pt(ev){const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
+svg.addEventListener("pointerdown",ev=>{
+ const p=pt(ev);svg.setPointerCapture(ev.pointerId);
+ if(S.pen){pts=[[p.x,p.y]];return}
+ const n=ev.target.closest("[data-id]"),old=S.sel;
+ if(n){S.sel=n.dataset.id;const e=cur();pushU();drag={dx:e.x-p.x,dy:e.y-p.y};if(S.tab!=="obj")S.tab="obj"}else S.sel=null;
+ stage();if(old!==S.sel)panel();
+});
+svg.addEventListener("pointermove",ev=>{
+ const p=pt(ev);
+ if(S.pen&&pts){pts.push([p.x,p.y]);$("#ui").innerHTML=`<path d="M${pts.map(q=>q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" L")}" fill="none" stroke="${S.dc}" stroke-width="${S.pw}" stroke-linecap="round" stroke-linejoin="round"/>`}
+ else if(drag){const e=cur();if(e){e.x=p.x+drag.dx;e.y=p.y+drag.dy;stage()}}
+});
+function endPtr(){
+ if(S.pen&&pts){
+  if(pts.length>1){
+   const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;
+   pushU();
+   S.el[S.side].push({id:uid(),t:"path",x:cx,y:cy,s:1,r:0,o:1,c:S.dc,sw:S.pw,f:false,d:"M"+pts.map(q=>(q[0]-cx).toFixed(1)+" "+(q[1]-cy).toFixed(1)).join(" L")});
+  }
+  pts=null;stage();
+ }
+ drag=null;
+}
+svg.addEventListener("pointerup",endPtr);svg.addEventListener("pointercancel",endPtr);
+
+const d0=lsGet("at_draft",null);
+if(d0)Object.assign(S,{g:G[d0.g]?d0.g:"tshirt",c:d0.c||{},el:d0.el||{front:[],back:[]},id:d0.id||null,name:d0.name||""});
+full();
+</script>
+</body>
+</html>
